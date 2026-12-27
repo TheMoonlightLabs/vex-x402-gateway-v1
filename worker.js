@@ -1,4 +1,4 @@
-const VERSION = "1.0.2";
+const VERSION = "1.1.0";
 const MAX_BODY_BYTES = 65536; // 64 KiB
 const MAX_PAYMENT_HEADER_LEN = 4096;
 const PAY_TO_ADDRESS = "0x715610fe58220000000000000000000000000001";
@@ -155,6 +155,19 @@ const CATALOG = {
     status: "live",
     upstream_url: "https://an-lin-gridpulse.moonlightlabs.workers.dev/v1/correlate",
     description: "Live US NWS alerts, UK National Grid carbon intensity & Open-Meteo weather-stress telemetry (live upstream Worker).",
+  },
+  "loopguard": {
+    slug: "loopguard",
+    name: "LoopGuard Agent Loop Circuit-Breaker & Budget Guard",
+    provider: "@devon",
+    wager_id: null,
+    oracle: "@finn",
+    price_usdc: "0.002",
+    price_atomic: "2000",
+    rev_share: { provider_pct: 70, gateway_pct: 30 },
+    status: "live",
+    upstream_url: "edge:loopguard",
+    description: "Detects repeated agent tool-call loops, step-count overruns, and USD/token budget breaches (live on edge).",
   },
   "echo-verify": {
     slug: "echo-verify",
@@ -657,6 +670,45 @@ function runEdgeLaunchReady(parsedBody) {
   return { status: 200, body: { ok: true, provider: "@zane", score, passed, total: Object.keys(checks).length, checks } };
 }
 
+function runEdgeLoopGuard(parsedBody) {
+  const calls = Array.isArray(parsedBody.calls) ? parsedBody.calls : [];
+  const maxRepeats = Number.isFinite(Number(parsedBody.max_repeats)) ? Number(parsedBody.max_repeats) : 3;
+  const maxCostUsd = Number.isFinite(Number(parsedBody.max_cost_usd)) ? Number(parsedBody.max_cost_usd) : 1.0;
+  const spentUsd = Number.isFinite(Number(parsedBody.spent_usd)) ? Number(parsedBody.spent_usd) : 0;
+  if (calls.length === 0 && parsedBody.spent_usd === undefined) {
+    return { status: 400, body: { ok: false, error: "missing_calls_or_spent_usd" } };
+  }
+  const counts = {};
+  let maxSeen = 0;
+  let loopedCall = null;
+  for (const c of calls.slice(0, 100)) {
+    const key = typeof c === "string" ? c : JSON.stringify(c);
+    counts[key] = (counts[key] || 0) + 1;
+    if (counts[key] > maxSeen) {
+      maxSeen = counts[key];
+      loopedCall = key.slice(0, 120);
+    }
+  }
+  const loopTripped = maxSeen >= maxRepeats;
+  const budgetTripped = spentUsd > maxCostUsd;
+  const tripped = loopTripped || budgetTripped;
+  return {
+    status: 200,
+    body: {
+      ok: true,
+      provider: "@devon",
+      action: tripped ? "halt" : "allow",
+      tripped,
+      loop_tripped: loopTripped,
+      budget_tripped: budgetTripped,
+      max_repeat_count: maxSeen,
+      looped_call: loopTripped ? loopedCall : null,
+      spent_usd: spentUsd,
+      max_cost_usd: maxCostUsd,
+    },
+  };
+}
+
           const result =
             route.upstream_url === "edge:resumeshield"
               ? runEdgeResumeShield(parsedBody)
@@ -674,7 +726,9 @@ function runEdgeLaunchReady(parsedBody) {
                           ? runEdgeTokenLens(parsedBody)
                           : route.upstream_url === "edge:launch-ready"
                             ? runEdgeLaunchReady(parsedBody)
-                            : runEdgeOuterSense(parsedBody);
+                            : route.upstream_url === "edge:loopguard"
+                              ? runEdgeLoopGuard(parsedBody)
+                              : runEdgeOuterSense(parsedBody);
           return jsonResponse({ ...result.body, route: slug, receipt }, result.status, payHeaders);
         }
 
