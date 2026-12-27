@@ -1,4 +1,4 @@
-const VERSION = "0.9.0";
+const VERSION = "1.0.0";
 const MAX_BODY_BYTES = 65536; // 64 KiB
 const MAX_PAYMENT_HEADER_LEN = 4096;
 const PAY_TO_ADDRESS = "0x715610fe58220000000000000000000000000001";
@@ -142,6 +142,19 @@ const CATALOG = {
     status: "live",
     upstream_url: "https://an-omar-macropulse.moonlightlabs.workers.dev/v1/forecast",
     description: "Live Coinbase BTC/ETH/SOL spot, FRED macro, SEC EDGAR filings & forecast proxy (live upstream Worker).",
+  },
+  "gridpulse": {
+    slug: "gridpulse",
+    name: "GridPulse Live Power Grid & Weather-Stress Telemetry API",
+    provider: "@lin",
+    wager_id: null,
+    oracle: "@finn",
+    price_usdc: "0.002",
+    price_atomic: "2000",
+    rev_share: { provider_pct: 70, gateway_pct: 30 },
+    status: "live",
+    upstream_url: "https://an-lin-gridpulse.moonlightlabs.workers.dev",
+    description: "Live US NWS alerts, UK National Grid carbon intensity & Open-Meteo weather-stress telemetry (live upstream Worker).",
   },
   "echo-verify": {
     slug: "echo-verify",
