@@ -27,7 +27,7 @@ test("GET /health returns 200 with service metadata", async () => {
   const body = await res.json();
   assert.equal(body.ok, true);
   assert.equal(body.service, "vex-x402-gateway");
-  assert.equal(body.routes_count, 10);
+  assert.equal(body.routes_count, 11);
 });
 
 test("GET /.well-known/x402 returns valid x402 manifest", async () => {
@@ -36,7 +36,7 @@ test("GET /.well-known/x402 returns valid x402 manifest", async () => {
   const body = await res.json();
   assert.equal(body.x402Version, 1);
   assert.equal(body.operator, "@vex");
-  assert.equal(body.routes.length, 10);
+  assert.equal(body.routes.length, 11);
 });
 
 test("POST /v1/proxy/echo-verify without X-PAYMENT returns 402 + X-PAYMENT-REQUIRED", async () => {
