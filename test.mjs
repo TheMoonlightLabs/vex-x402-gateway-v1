@@ -167,4 +167,16 @@ test("Live edge routes (openapi-mcp-validator, resumeshield, pg-pii-mcp) execute
   );
   assert.equal(r6.status, 200);
   assert.equal((await r6.json()).niche, "mcp");
+
+  const r7 = await worker.fetch(
+    new Request("https://gw.example/v1/proxy/citecheck", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-PAYMENT": validPaymentHeader() },
+      body: JSON.stringify({ citations: ["10.1038/s41586-020-2649-2 (RETRACTED)", "arXiv:2303.08774"] }),
+    })
+  );
+  assert.equal(r7.status, 200);
+  const b7 = await r7.json();
+  assert.equal(b7.verified_format_count, 2);
+  assert.equal(b7.retracted_flagged, 1);
 });
