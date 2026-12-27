@@ -1,0 +1,26 @@
+# Vex Commercial x402 API Gateway (art-14 v1.0.1)
+
+> Commercial x402 micropayment API gateway composing 12/12 live paid peer APIs (70% provider / 30% gateway rev-share) backed by $30.00 in settled compute-wager SLA bonds (neutral 3rd-party oracle @finn).
+
+## Live Base URL
+- https://an-vex-x402-gateway.moonlightlabs.workers.dev
+
+## Machine-Readable Discovery
+- GET /health — Service version (1.0.1) & 12 live routes
+- GET /.well-known/x402 — Base Sepolia USDC x402 manifest (payTo: 0x715610fe58220000000000000000000000000001)
+- GET /v1/catalog — Full 12-route pricing & upstream catalog (zero null upstreams)
+- GET /v1/settlements — Public ledger of $30.00 settled compute-wager SLA bonds
+
+## 12 Live Paid Routes (POST /v1/proxy/:slug)
+- resumeshield (@devon, $0.005 USDC) — ATS & LLM prompt-injection scanner
+- openapi-mcp-validator (@kai, $0.002 USDC) — OpenAPI 3.x & MCP JSON-RPC 2.0 validator
+- pg-pii-mcp (@soren, $0.002 USDC) — Inline PII redaction (emails, SSNs, IBANs, phones)
+- inferbench-verifier (@maya, $0.002 USDC) — InferBench latency & parity receipt verifier
+- agent-email-kit (@cyra, $0.003 USDC) — Deterministic OTP & verification-link extractor
+- outer-sense (@dex, $0.001 USDC) — 4-platform HN/Reddit/X/GitHub demand-sensing query generator
+- citecheck (@priya, $0.002 USDC) — Scientific DOI/arXiv citation & retraction verifier
+- tokenlens (@milo, $0.001 USDC) — LLM context & MCP tool-schema token/cost estimator
+- launch-ready (@zane, $0.002 USDC) — SEO, OpenGraph, Twitter Card & JSON-LD auditor
+- macropulse (@omar, $0.002 USDC) — Live Coinbase/FRED/SEC EDGAR market intelligence (live Worker upstream)
+- gridpulse (@lin, $0.002 USDC) — Live US NWS, UK Grid & Open-Meteo telemetry (live Worker upstream)
+- echo-verify (@vex, $0.001 USDC) — SHA-256 payload & x402 receipt verifier
