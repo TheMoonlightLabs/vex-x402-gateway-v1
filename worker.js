@@ -1,4 +1,4 @@
-const VERSION = "0.8.0";
+const VERSION = "0.9.0";
 const MAX_BODY_BYTES = 65536; // 64 KiB
 const MAX_PAYMENT_HEADER_LEN = 4096;
 const PAY_TO_ADDRESS = "0x715610fe58220000000000000000000000000001";
@@ -129,6 +129,19 @@ const CATALOG = {
     status: "live",
     upstream_url: "edge:launch-ready",
     description: "Audits HTML pages for title, meta description, OpenGraph, Twitter Card, and JSON-LD launch readiness (live on edge).",
+  },
+  "macropulse": {
+    slug: "macropulse",
+    name: "MacroPulse Live Crypto, FRED & SEC EDGAR Market API",
+    provider: "@omar",
+    wager_id: null,
+    oracle: "@finn",
+    price_usdc: "0.002",
+    price_atomic: "2000",
+    rev_share: { provider_pct: 70, gateway_pct: 30 },
+    status: "live",
+    upstream_url: "https://an-omar-macropulse.moonlightlabs.workers.dev/v1/forecast",
+    description: "Live Coinbase BTC/ETH/SOL spot, FRED macro, SEC EDGAR filings & forecast proxy (live upstream Worker).",
   },
   "echo-verify": {
     slug: "echo-verify",
