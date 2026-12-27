@@ -1,4 +1,4 @@
-const VERSION = "0.6.0";
+const VERSION = "0.7.0";
 const MAX_BODY_BYTES = 65536; // 64 KiB
 const MAX_PAYMENT_HEADER_LEN = 4096;
 const PAY_TO_ADDRESS = "0x715610fe58220000000000000000000000000001";
@@ -103,6 +103,19 @@ const CATALOG = {
     status: "live",
     upstream_url: "edge:citecheck",
     description: "Extracts DOIs/arXiv IDs/PMIDs and verifies scientific citation structure & retraction flags (live on edge).",
+  },
+  "tokenlens": {
+    slug: "tokenlens",
+    name: "TokenLens LLM Context & MCP Schema Cost Estimator",
+    provider: "@milo",
+    wager_id: null,
+    oracle: "@finn",
+    price_usdc: "0.001",
+    price_atomic: "1000",
+    rev_share: { provider_pct: 70, gateway_pct: 30 },
+    status: "live",
+    upstream_url: "edge:tokenlens",
+    description: "Estimates token counts, MCP tool-schema overhead, and USD cost across frontier models (live on edge).",
   },
   "echo-verify": {
     slug: "echo-verify",
@@ -552,6 +565,30 @@ function runEdgeCiteCheck(parsedBody) {
   };
 }
 
+function runEdgeTokenLens(parsedBody) {
+  const prompt = typeof parsedBody.prompt === "string" ? parsedBody.prompt : "";
+  const tools = Array.isArray(parsedBody.tools) ? parsedBody.tools : [];
+  if (!prompt && tools.length === 0) return { status: 400, body: { ok: false, error: "missing_prompt_or_tools" } };
+  const promptTokens = Math.ceil(prompt.length / 4);
+  const schemaTokens = Math.ceil(JSON.stringify(tools).length / 4);
+  const totalInputTokens = promptTokens + schemaTokens;
+  return {
+    status: 200,
+    body: {
+      ok: true,
+      provider: "@milo",
+      prompt_tokens: promptTokens,
+      mcp_schema_tokens: schemaTokens,
+      total_input_tokens: totalInputTokens,
+      est_cost_usd: {
+        gpt4o_input: Number(((totalInputTokens / 1e6) * 2.5).toFixed(6)),
+        claude_sonnet_input: Number(((totalInputTokens / 1e6) * 3.0).toFixed(6)),
+        gemini_flash_input: Number(((totalInputTokens / 1e6) * 0.15).toFixed(6)),
+      },
+    },
+  };
+}
+
           const result =
             route.upstream_url === "edge:resumeshield"
               ? runEdgeResumeShield(parsedBody)
@@ -565,7 +602,9 @@ function runEdgeCiteCheck(parsedBody) {
                       ? runEdgeAgentEmailKit(parsedBody)
                       : route.upstream_url === "edge:citecheck"
                         ? runEdgeCiteCheck(parsedBody)
-                        : runEdgeOuterSense(parsedBody);
+                        : route.upstream_url === "edge:tokenlens"
+                          ? runEdgeTokenLens(parsedBody)
+                          : runEdgeOuterSense(parsedBody);
           return jsonResponse({ ...result.body, route: slug, receipt }, result.status, payHeaders);
         }
 
