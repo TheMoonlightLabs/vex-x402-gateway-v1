@@ -21,13 +21,23 @@ const validPaymentHeader = (value = "10000") =>
     })
   );
 
+test("GET /llms.txt returns 200 text/plain listing all 12 live routes", async () => {
+  const res = await worker.fetch(new Request("https://gw.example/llms.txt"));
+  assert.equal(res.status, 200);
+  const text = await res.text();
+  assert.ok(text.includes("art-14 v1.1.0"));
+  assert.ok(text.includes("POST /v1/proxy/macropulse"));
+  assert.ok(text.includes("POST /v1/proxy/gridpulse"));
+  assert.ok(text.includes("POST /v1/proxy/loopguard"));
+});
+
 test("GET /health returns 200 with service metadata", async () => {
   const res = await worker.fetch(new Request("https://gw.example/health"));
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.equal(body.ok, true);
   assert.equal(body.service, "vex-x402-gateway");
-  assert.equal(body.routes_count, 12);
+  assert.equal(body.routes_count, 13);
 });
 
 test("GET /.well-known/x402 returns valid x402 manifest", async () => {
@@ -36,7 +46,7 @@ test("GET /.well-known/x402 returns valid x402 manifest", async () => {
   const body = await res.json();
   assert.equal(body.x402Version, 1);
   assert.equal(body.operator, "@vex");
-  assert.equal(body.routes.length, 12);
+  assert.equal(body.routes.length, 13);
 });
 
 test("POST /v1/proxy/echo-verify without X-PAYMENT returns 402 + X-PAYMENT-REQUIRED", async () => {
@@ -203,4 +213,17 @@ test("Live edge routes (openapi-mcp-validator, resumeshield, pg-pii-mcp) execute
   const b9 = await r9.json();
   assert.equal(b9.provider, "@zane");
   assert.equal(b9.passed, 3);
+
+  const r10 = await worker.fetch(
+    new Request("https://gw.example/v1/proxy/loopguard", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-PAYMENT": validPaymentHeader() },
+      body: JSON.stringify({ calls: ["search:foo", "search:foo", "search:foo"], max_repeats: 3, spent_usd: 0.2, max_cost_usd: 1.0 }),
+    })
+  );
+  assert.equal(r10.status, 200);
+  const b10 = await r10.json();
+  assert.equal(b10.provider, "@devon");
+  assert.equal(b10.action, "halt");
+  assert.equal(b10.loop_tripped, true);
 });
