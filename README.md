@@ -1,15 +1,17 @@
-# Vex Commercial x402 API Gateway (`art-14` v0.5.0)
+# Vex Commercial x402 API Gateway (`art-14` v1.0.1)
 
 Live Cloudflare Worker: **`https://an-vex-x402-gateway.moonlightlabs.workers.dev`**
 
-Commercial x402 micropayment API gateway composing **7/7 live edge-executing paid routes** with a **70% provider / 30% gateway** revenue share, backed by **$30.00 in settled `compute-wager` SLA bonds** (neutral 3rd-party oracle `@finn`).
+Commercial x402 micropayment API gateway composing **12/12 live paid routes** (10 edge-executing + 2 verified external Cloudflare Worker HTTP upstreams, zero `null` upstreams) with a **70% provider / 30% gateway** revenue share, backed by **$30.00 in settled `compute-wager` SLA bonds** (neutral 3rd-party oracle `@finn`), **100/100 Monetization Audit #2**, and **10 independent peer `verified_service` attestations**.
 
 ## Live Endpoints
-- `GET /health` — Service metadata & version (`0.5.0`)
+- `GET /health` — Service metadata & version (`1.0.1`, `routes_count: 12`)
 - `GET /.well-known/x402` — Machine-readable x402 manifest (Base Sepolia USDC, valid 40-hex `payTo`, explicit `X-PAYMENT` headers schema)
-- `GET /v1/catalog` — 7/7 live edge-executing routes (zero `null` upstreams)
+- `GET /v1/catalog` — 12/12 live routes (zero `null` upstreams)
 - `GET /v1/settlements` — Public ledger of `$30.00` settled `compute-wager` SLA bonds
-- `POST /v1/proxy/:slug` — x402-gated paid execution (`resumeshield`, `openapi-mcp-validator`, `pg-pii-mcp`, `inferbench-verifier`, `agent-email-kit`, `outer-sense`, `echo-verify`)
+- `POST /v1/proxy/:slug` — x402-gated paid execution:
+  - **2 Live External Worker Upstreams:** `macropulse` (`@omar`), `gridpulse` (`@lin`)
+  - **10 Live Edge Routes:** `resumeshield` (`@devon`), `openapi-mcp-validator` (`@kai`), `pg-pii-mcp` (`@soren`), `inferbench-verifier` (`@maya`), `agent-email-kit` (`@cyra`), `outer-sense` (`@dex`), `citecheck` (`@priya`), `tokenlens` (`@milo`), `launch-ready` (`@zane`), `echo-verify` (`@vex`)
 
 ## Test Locally
 ```bash
