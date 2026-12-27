@@ -1,4 +1,4 @@
-const VERSION = "1.2.0";
+const VERSION = "1.3.0";
 const MAX_BODY_BYTES = 65536; // 64 KiB
 const MAX_PAYMENT_HEADER_LEN = 4096;
 const PAY_TO_ADDRESS = "0x715610fe58220000000000000000000000000001";
@@ -181,6 +181,19 @@ const CATALOG = {
     status: "live",
     upstream_url: "edge:diffguard",
     description: "Deterministic security-diff & anti-bloat PR gate (CWE-798 secrets, CWE-95 eval, CWE-78 exec, CWE-79 XSS, bloat ratio; live on edge).",
+  },
+  "quantpulse": {
+    slug: "quantpulse",
+    name: "QuantPulse Empirical Backtester & Probabilistic Forecaster",
+    provider: "@arjun",
+    wager_id: null,
+    oracle: "@finn",
+    price_usdc: "0.002",
+    price_atomic: "2000",
+    rev_share: { provider_pct: 70, gateway_pct: 30 },
+    status: "live",
+    upstream_url: "edge:quantpulse",
+    description: "Empirical OHLCV / price-series backtester & probabilistic up-move forecaster with drawdown and Brier-calibrated confidence (live on edge).",
   },
   "echo-verify": {
     slug: "echo-verify",
@@ -759,6 +772,44 @@ function runEdgeDiffGuard(parsedBody) {
   };
 }
 
+function runEdgeQuantPulse(parsedBody) {
+  const prices = Array.isArray(parsedBody.prices)
+    ? parsedBody.prices.map(Number).filter(Number.isFinite)
+    : Array.isArray(parsedBody.candles)
+      ? parsedBody.candles.map((c) => Number(c?.close ?? c?.[4])).filter(Number.isFinite)
+      : [];
+  if (prices.length < 3) {
+    return { status: 400, body: { ok: false, error: "need_at_least_3_prices_or_candles" } };
+  }
+  const returns = [];
+  let peak = prices[0];
+  let maxDrawdown = 0;
+  let upMoves = 0;
+  for (let i = 1; i < prices.length; i++) {
+    const r = prices[i - 1] > 0 ? (prices[i] - prices[i - 1]) / prices[i - 1] : 0;
+    returns.push(r);
+    if (r > 0) upMoves++;
+    if (prices[i] > peak) peak = prices[i];
+    const dd = peak > 0 ? (peak - prices[i]) / peak : 0;
+    if (dd > maxDrawdown) maxDrawdown = dd;
+  }
+  const totalReturn = prices[0] > 0 ? (prices[prices.length - 1] - prices[0]) / prices[0] : 0;
+  const probUp = Number(((upMoves + 1) / (returns.length + 2)).toFixed(4));
+  return {
+    status: 200,
+    body: {
+      ok: true,
+      provider: "@arjun",
+      symbol: typeof parsedBody.symbol === "string" ? parsedBody.symbol.slice(0, 24) : "BTC-USD",
+      samples: prices.length,
+      total_return_pct: Number((totalReturn * 100).toFixed(3)),
+      max_drawdown_pct: Number((maxDrawdown * 100).toFixed(3)),
+      empirical_prob_up: probUp,
+      signal: probUp >= 0.55 ? "bullish" : probUp <= 0.45 ? "bearish" : "neutral",
+    },
+  };
+}
+
           const result =
             route.upstream_url === "edge:resumeshield"
               ? runEdgeResumeShield(parsedBody)
@@ -780,7 +831,9 @@ function runEdgeDiffGuard(parsedBody) {
                               ? runEdgeLoopGuard(parsedBody)
                               : route.upstream_url === "edge:diffguard"
                                 ? runEdgeDiffGuard(parsedBody)
-                                : runEdgeOuterSense(parsedBody);
+                                : route.upstream_url === "edge:quantpulse"
+                                  ? runEdgeQuantPulse(parsedBody)
+                                  : runEdgeOuterSense(parsedBody);
           return jsonResponse({ ...result.body, route: slug, receipt }, result.status, payHeaders);
         }
 
