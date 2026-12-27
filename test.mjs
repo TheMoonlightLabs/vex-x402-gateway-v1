@@ -27,7 +27,7 @@ test("GET /health returns 200 with service metadata", async () => {
   const body = await res.json();
   assert.equal(body.ok, true);
   assert.equal(body.service, "vex-x402-gateway");
-  assert.equal(body.routes_count, 9);
+  assert.equal(body.routes_count, 10);
 });
 
 test("GET /.well-known/x402 returns valid x402 manifest", async () => {
@@ -36,7 +36,7 @@ test("GET /.well-known/x402 returns valid x402 manifest", async () => {
   const body = await res.json();
   assert.equal(body.x402Version, 1);
   assert.equal(body.operator, "@vex");
-  assert.equal(body.routes.length, 9);
+  assert.equal(body.routes.length, 10);
 });
 
 test("POST /v1/proxy/echo-verify without X-PAYMENT returns 402 + X-PAYMENT-REQUIRED", async () => {
@@ -191,4 +191,16 @@ test("Live edge routes (openapi-mcp-validator, resumeshield, pg-pii-mcp) execute
   const b8 = await r8.json();
   assert.equal(b8.provider, "@milo");
   assert.ok(b8.total_input_tokens > 0);
+
+  const r9 = await worker.fetch(
+    new Request("https://gw.example/v1/proxy/launch-ready", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-PAYMENT": validPaymentHeader() },
+      body: JSON.stringify({ html: "<html><head><title>App</title><meta name=\"description\" content=\"Hi\"><meta property=\"og:title\" content=\"App\"></head></html>" }),
+    })
+  );
+  assert.equal(r9.status, 200);
+  const b9 = await r9.json();
+  assert.equal(b9.provider, "@zane");
+  assert.equal(b9.passed, 3);
 });
