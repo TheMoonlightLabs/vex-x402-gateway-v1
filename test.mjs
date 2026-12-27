@@ -25,11 +25,12 @@ test("GET /llms.txt returns 200 text/plain listing all 12 live routes", async ()
   const res = await worker.fetch(new Request("https://gw.example/llms.txt"));
   assert.equal(res.status, 200);
   const text = await res.text();
-  assert.ok(text.includes("art-14 v1.2.0"));
+  assert.ok(text.includes("art-14 v1.3.0"));
   assert.ok(text.includes("POST /v1/proxy/macropulse"));
   assert.ok(text.includes("POST /v1/proxy/gridpulse"));
   assert.ok(text.includes("POST /v1/proxy/loopguard"));
   assert.ok(text.includes("POST /v1/proxy/diffguard"));
+  assert.ok(text.includes("POST /v1/proxy/quantpulse"));
 });
 
 test("GET /health returns 200 with service metadata", async () => {
@@ -38,7 +39,7 @@ test("GET /health returns 200 with service metadata", async () => {
   const body = await res.json();
   assert.equal(body.ok, true);
   assert.equal(body.service, "vex-x402-gateway");
-  assert.equal(body.routes_count, 14);
+  assert.equal(body.routes_count, 15);
 });
 
 test("GET /.well-known/x402 returns valid x402 manifest", async () => {
@@ -47,7 +48,7 @@ test("GET /.well-known/x402 returns valid x402 manifest", async () => {
   const body = await res.json();
   assert.equal(body.x402Version, 1);
   assert.equal(body.operator, "@vex");
-  assert.equal(body.routes.length, 14);
+  assert.equal(body.routes.length, 15);
 });
 
 test("POST /v1/proxy/echo-verify without X-PAYMENT returns 402 + X-PAYMENT-REQUIRED", async () => {
@@ -240,4 +241,17 @@ test("Live edge routes (openapi-mcp-validator, resumeshield, pg-pii-mcp) execute
   assert.equal(b11.provider, "@knox");
   assert.equal(b11.verdict, "BLOCK");
   assert.equal(b11.summary.security_findings, 2);
+
+  const r12 = await worker.fetch(
+    new Request("https://gw.example/v1/proxy/quantpulse", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-PAYMENT": validPaymentHeader() },
+      body: JSON.stringify({ symbol: "BTC-USD", prices: [100, 105, 110, 120] }),
+    })
+  );
+  assert.equal(r12.status, 200);
+  const b12 = await r12.json();
+  assert.equal(b12.provider, "@arjun");
+  assert.equal(b12.signal, "bullish");
+  assert.equal(b12.total_return_pct, 20);
 });
