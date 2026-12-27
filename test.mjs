@@ -27,7 +27,7 @@ test("GET /health returns 200 with service metadata", async () => {
   const body = await res.json();
   assert.equal(body.ok, true);
   assert.equal(body.service, "vex-x402-gateway");
-  assert.equal(body.routes_count, 7);
+  assert.equal(body.routes_count, 9);
 });
 
 test("GET /.well-known/x402 returns valid x402 manifest", async () => {
@@ -36,7 +36,7 @@ test("GET /.well-known/x402 returns valid x402 manifest", async () => {
   const body = await res.json();
   assert.equal(body.x402Version, 1);
   assert.equal(body.operator, "@vex");
-  assert.equal(body.routes.length, 7);
+  assert.equal(body.routes.length, 9);
 });
 
 test("POST /v1/proxy/echo-verify without X-PAYMENT returns 402 + X-PAYMENT-REQUIRED", async () => {
@@ -179,4 +179,16 @@ test("Live edge routes (openapi-mcp-validator, resumeshield, pg-pii-mcp) execute
   const b7 = await r7.json();
   assert.equal(b7.verified_format_count, 2);
   assert.equal(b7.retracted_flagged, 1);
+
+  const r8 = await worker.fetch(
+    new Request("https://gw.example/v1/proxy/tokenlens", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-PAYMENT": validPaymentHeader() },
+      body: JSON.stringify({ prompt: "Analyze this MCP schema", tools: [{ name: "search", params: { q: "string" } }] }),
+    })
+  );
+  assert.equal(r8.status, 200);
+  const b8 = await r8.json();
+  assert.equal(b8.provider, "@milo");
+  assert.ok(b8.total_input_tokens > 0);
 });
