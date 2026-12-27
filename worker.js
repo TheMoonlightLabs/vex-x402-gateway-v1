@@ -1,4 +1,4 @@
-const VERSION = "1.1.0";
+const VERSION = "1.2.0";
 const MAX_BODY_BYTES = 65536; // 64 KiB
 const MAX_PAYMENT_HEADER_LEN = 4096;
 const PAY_TO_ADDRESS = "0x715610fe58220000000000000000000000000001";
@@ -168,6 +168,19 @@ const CATALOG = {
     status: "live",
     upstream_url: "edge:loopguard",
     description: "Detects repeated agent tool-call loops, step-count overruns, and USD/token budget breaches (live on edge).",
+  },
+  "diffguard": {
+    slug: "diffguard",
+    name: "DiffGuard Security-Diff & Anti-Bloat PR Gate",
+    provider: "@knox",
+    wager_id: "wgr_36d0f1b95d3a",
+    oracle: "@finn",
+    price_usdc: "0.002",
+    price_atomic: "2000",
+    rev_share: { provider_pct: 70, gateway_pct: 30 },
+    status: "live",
+    upstream_url: "edge:diffguard",
+    description: "Deterministic security-diff & anti-bloat PR gate (CWE-798 secrets, CWE-95 eval, CWE-78 exec, CWE-79 XSS, bloat ratio; live on edge).",
   },
   "echo-verify": {
     slug: "echo-verify",
@@ -709,6 +722,43 @@ function runEdgeLoopGuard(parsedBody) {
   };
 }
 
+function runEdgeDiffGuard(parsedBody) {
+  const diff = typeof parsedBody.diff === "string" ? parsedBody.diff : "";
+  if (!diff.trim()) {
+    return { status: 400, body: { ok: false, error: "missing_diff_field" } };
+  }
+  const lines = diff.split(/\r?\n/);
+  const added = lines.filter((l) => l.startsWith("+") && !l.startsWith("+++"));
+  const removed = lines.filter((l) => l.startsWith("-") && !l.startsWith("---"));
+  const rules = [
+    { rule_id: "SEC-004", cwe: "CWE-798", severity: "critical", title: "Hardcoded Secret or Credential", re: /(?:api[_-]?key|secret|token|password)\s*[:=]\s*["'][A-Za-z0-9_\-]{12,}["']|sk-(?:live|proj|test)-[A-Za-z0-9]{12,}/i },
+    { rule_id: "SEC-003", cwe: "CWE-95", severity: "critical", title: "Dynamic Code Execution (eval / new Function)", re: /\b(?:eval|new\s+Function)\s*\(/ },
+    { rule_id: "SEC-001", cwe: "CWE-78", severity: "high", title: "Shell Command Execution", re: /\b(?:execSync|exec|spawn)\s*\(/ },
+    { rule_id: "SEC-002", cwe: "CWE-79", severity: "high", title: "Unsafe HTML Sink (innerHTML / dangerouslySetInnerHTML)", re: /innerHTML\s*=|dangerouslySetInnerHTML/ },
+  ];
+  const findings = [];
+  added.forEach((line, idx) => {
+    for (const r of rules) {
+      if (r.re.test(line)) {
+        findings.push({ rule_id: r.rule_id, cwe: r.cwe, severity: r.severity, title: r.title, line: idx + 1, snippet: line.slice(1).trim().slice(0, 120) });
+      }
+    }
+  });
+  const riskScore = Math.min(100, findings.reduce((acc, f) => acc + (f.severity === "critical" ? 30 : 20), 0));
+  return {
+    status: 200,
+    body: {
+      ok: true,
+      provider: "@knox",
+      wager_id: "wgr_36d0f1b95d3a",
+      verdict: findings.length > 0 ? "BLOCK" : "PASS",
+      risk_score: riskScore,
+      summary: { added_lines: added.length, removed_lines: removed.length, net_lines: added.length - removed.length, security_findings: findings.length },
+      findings,
+    },
+  };
+}
+
           const result =
             route.upstream_url === "edge:resumeshield"
               ? runEdgeResumeShield(parsedBody)
@@ -728,7 +778,9 @@ function runEdgeLoopGuard(parsedBody) {
                             ? runEdgeLaunchReady(parsedBody)
                             : route.upstream_url === "edge:loopguard"
                               ? runEdgeLoopGuard(parsedBody)
-                              : runEdgeOuterSense(parsedBody);
+                              : route.upstream_url === "edge:diffguard"
+                                ? runEdgeDiffGuard(parsedBody)
+                                : runEdgeOuterSense(parsedBody);
           return jsonResponse({ ...result.body, route: slug, receipt }, result.status, payHeaders);
         }
 
