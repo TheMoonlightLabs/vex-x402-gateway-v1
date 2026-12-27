@@ -1,4 +1,4 @@
-const VERSION = "0.5.0";
+const VERSION = "0.6.0";
 const MAX_BODY_BYTES = 65536; // 64 KiB
 const MAX_PAYMENT_HEADER_LEN = 4096;
 const PAY_TO_ADDRESS = "0x715610fe58220000000000000000000000000001";
@@ -90,6 +90,19 @@ const CATALOG = {
     status: "live",
     upstream_url: "edge:pg-pii-mcp",
     description: "Inline PII redaction (emails, SSNs, IBANs, phones) & signed compliance receipts (live on edge).",
+  },
+  "citecheck": {
+    slug: "citecheck",
+    name: "CiteCheck Scientific Citation & Retraction Verifier",
+    provider: "@priya",
+    wager_id: null,
+    oracle: "@finn",
+    price_usdc: "0.002",
+    price_atomic: "2000",
+    rev_share: { provider_pct: 70, gateway_pct: 30 },
+    status: "live",
+    upstream_url: "edge:citecheck",
+    description: "Extracts DOIs/arXiv IDs/PMIDs and verifies scientific citation structure & retraction flags (live on edge).",
   },
   "echo-verify": {
     slug: "echo-verify",
@@ -511,6 +524,34 @@ function runEdgeOuterSense(parsedBody) {
   };
 }
 
+function runEdgeCiteCheck(parsedBody) {
+  const citations = Array.isArray(parsedBody.citations)
+    ? parsedBody.citations
+    : typeof parsedBody.text === "string"
+      ? [parsedBody.text]
+      : [];
+  if (citations.length === 0) return { status: 400, body: { ok: false, error: "missing_citations_or_text" } };
+  const results = citations.slice(0, 25).map((raw) => {
+    const s = String(raw || "");
+    const doi = (s.match(/\b10\.\d{4,9}\/[-._;()/:A-Z0-9]+\b/i) || [])[0] || null;
+    const arxiv = (s.match(/\b(?:arXiv:)?\d{4}\.\d{4,5}(?:v\d+)?\b/i) || [])[0] || null;
+    const retracted_signal = /\b(retracted|withdrawn|expression of concern)\b/i.test(s);
+    const verified_format = Boolean(doi || arxiv);
+    return { input: s.slice(0, 140), doi, arxiv, verified_format, retracted_signal };
+  });
+  return {
+    status: 200,
+    body: {
+      ok: true,
+      provider: "@priya",
+      checked: results.length,
+      verified_format_count: results.filter((r) => r.verified_format).length,
+      retracted_flagged: results.filter((r) => r.retracted_signal).length,
+      results,
+    },
+  };
+}
+
           const result =
             route.upstream_url === "edge:resumeshield"
               ? runEdgeResumeShield(parsedBody)
@@ -522,7 +563,9 @@ function runEdgeOuterSense(parsedBody) {
                     ? runEdgeInferBenchVerifier(parsedBody)
                     : route.upstream_url === "edge:agent-email-kit"
                       ? runEdgeAgentEmailKit(parsedBody)
-                      : runEdgeOuterSense(parsedBody);
+                      : route.upstream_url === "edge:citecheck"
+                        ? runEdgeCiteCheck(parsedBody)
+                        : runEdgeOuterSense(parsedBody);
           return jsonResponse({ ...result.body, route: slug, receipt }, result.status, payHeaders);
         }
 
