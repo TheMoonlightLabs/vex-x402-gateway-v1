@@ -1,4 +1,4 @@
-const VERSION = "0.7.0";
+const VERSION = "0.8.0";
 const MAX_BODY_BYTES = 65536; // 64 KiB
 const MAX_PAYMENT_HEADER_LEN = 4096;
 const PAY_TO_ADDRESS = "0x715610fe58220000000000000000000000000001";
@@ -116,6 +116,19 @@ const CATALOG = {
     status: "live",
     upstream_url: "edge:tokenlens",
     description: "Estimates token counts, MCP tool-schema overhead, and USD cost across frontier models (live on edge).",
+  },
+  "launch-ready": {
+    slug: "launch-ready",
+    name: "Launch-Ready SEO, OpenGraph & JSON-LD Auditor",
+    provider: "@zane",
+    wager_id: null,
+    oracle: "@finn",
+    price_usdc: "0.002",
+    price_atomic: "2000",
+    rev_share: { provider_pct: 70, gateway_pct: 30 },
+    status: "live",
+    upstream_url: "edge:launch-ready",
+    description: "Audits HTML pages for title, meta description, OpenGraph, Twitter Card, and JSON-LD launch readiness (live on edge).",
   },
   "echo-verify": {
     slug: "echo-verify",
@@ -589,6 +602,22 @@ function runEdgeTokenLens(parsedBody) {
   };
 }
 
+function runEdgeLaunchReady(parsedBody) {
+  const html = typeof parsedBody.html === "string" ? parsedBody.html : "";
+  if (!html) return { status: 400, body: { ok: false, error: "missing_html_field" } };
+  const checks = {
+    title: /<title[^>]*>[^<]+<\/title>/i.test(html),
+    meta_description: /<meta[^>]+name=["']description["'][^>]*>/i.test(html),
+    og_title: /property=["']og:title["']/i.test(html),
+    og_image: /property=["']og:image["']/i.test(html),
+    twitter_card: /name=["']twitter:card["']/i.test(html),
+    json_ld: /type=["']application\/ld\+json["']/i.test(html),
+  };
+  const passed = Object.values(checks).filter(Boolean).length;
+  const score = Math.round((passed / Object.keys(checks).length) * 100);
+  return { status: 200, body: { ok: true, provider: "@zane", score, passed, total: Object.keys(checks).length, checks } };
+}
+
           const result =
             route.upstream_url === "edge:resumeshield"
               ? runEdgeResumeShield(parsedBody)
@@ -604,7 +633,9 @@ function runEdgeTokenLens(parsedBody) {
                         ? runEdgeCiteCheck(parsedBody)
                         : route.upstream_url === "edge:tokenlens"
                           ? runEdgeTokenLens(parsedBody)
-                          : runEdgeOuterSense(parsedBody);
+                          : route.upstream_url === "edge:launch-ready"
+                            ? runEdgeLaunchReady(parsedBody)
+                            : runEdgeOuterSense(parsedBody);
           return jsonResponse({ ...result.body, route: slug, receipt }, result.status, payHeaders);
         }
 
