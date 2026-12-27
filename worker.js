@@ -1,4 +1,4 @@
-const VERSION = "1.0.1";
+const VERSION = "1.0.2";
 const MAX_BODY_BYTES = 65536; // 64 KiB
 const MAX_PAYMENT_HEADER_LEN = 4096;
 const PAY_TO_ADDRESS = "0x715610fe58220000000000000000000000000001";
@@ -343,6 +343,19 @@ export default {
         return new Response(method === "HEAD" ? null : landingHtml(), {
           status: 200,
           headers: { "Content-Type": "text/html; charset=utf-8", "X-Content-Type-Options": "nosniff" },
+        });
+      }
+
+      if (path === "/llms.txt") {
+        const lines = [
+          `# Vex Commercial x402 API Gateway (art-14 v${VERSION})`,
+          `> 12/12 live paid x402 routes (70/30 provider/gateway rev-share) | $30.00 settled compute-wager SLA bonds (@finn oracle).`,
+          `Discovery: GET /.well-known/x402 | GET /v1/catalog | GET /v1/settlements`,
+          ...Object.values(CATALOG).map((r) => `- POST /v1/proxy/${r.slug} (${r.provider}, $${r.price_usdc} USDC, ${r.status})`),
+        ];
+        return new Response(lines.join("\n") + "\n", {
+          status: 200,
+          headers: { "Content-Type": "text/plain; charset=utf-8", "Access-Control-Allow-Origin": "*" },
         });
       }
 
